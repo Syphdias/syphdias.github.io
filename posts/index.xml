@@ -1,4 +1,124 @@
-<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Posts on relg.uk</title><link>https://www.relg.uk/posts/</link><description>Recent content in Posts on relg.uk</description><image><title>relg.uk</title><url>https://www.relg.uk/og-image.png</url><link>https://www.relg.uk/og-image.png</link></image><generator>Hugo</generator><language>en-us</language><lastBuildDate>Thu, 07 May 2026 15:45:01 +0200</lastBuildDate><atom:link href="https://www.relg.uk/posts/index.xml" rel="self" type="application/rss+xml"/><item><title>Never Use QR Codes to Authenticate</title><link>https://www.relg.uk/posts/never-use-qr-codes-to-authenticate/</link><pubDate>Thu, 07 May 2026 15:45:01 +0200</pubDate><guid>https://www.relg.uk/posts/never-use-qr-codes-to-authenticate/</guid><description>&lt;p&gt;It was quite late and I was about to logoff to go to sleep, when I got a message
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Posts on relg.uk</title><link>https://www.relg.uk/posts/</link><description>Recent content in Posts on relg.uk</description><image><title>relg.uk</title><url>https://www.relg.uk/og-image.png</url><link>https://www.relg.uk/og-image.png</link></image><generator>Hugo</generator><language>en-us</language><lastBuildDate>Thu, 17 Dec 2026 22:17:39 +0100</lastBuildDate><atom:link href="https://www.relg.uk/posts/index.xml" rel="self" type="application/rss+xml"/><item><title>Age Key from SSH without Losing the Passphrase</title><link>https://www.relg.uk/posts/age-key-from-ssh-without-losing-the-passphrase/</link><pubDate>Thu, 17 Dec 2026 22:17:39 +0100</pubDate><guid>https://www.relg.uk/posts/age-key-from-ssh-without-losing-the-passphrase/</guid><description>&lt;p&gt;Recently Michael Stapelberg updated his blog post about &lt;a href="https://michael.stapelberg.ch/posts/2025-08-24-secret-management-with-sops-nix/"&gt;Secret Management with
+sops-nix&lt;/a&gt; with regard to post-quantum (PQ) age keys and changed something
+essential in the process. He stopped deriving his age keys from his SSH keys.&lt;/p&gt;
+&lt;p&gt;While he has good reasons not to do so (see below), I think you can still keep
+some of the comforts of &lt;a href="https://github.com/Mic92/ssh-to-age"&gt;ssh-to-age&lt;/a&gt; while retaining the security of a
+passphrase, if you are willing to stick with ed25519 (for now).&lt;/p&gt;</description><content:encoded><![CDATA[<p>Recently Michael Stapelberg updated his blog post about <a href="https://michael.stapelberg.ch/posts/2025-08-24-secret-management-with-sops-nix/">Secret Management with
+sops-nix</a> with regard to post-quantum (PQ) age keys and changed something
+essential in the process. He stopped deriving his age keys from his SSH keys.</p>
+<p>While he has good reasons not to do so (see below), I think you can still keep
+some of the comforts of <a href="https://github.com/Mic92/ssh-to-age">ssh-to-age</a> while retaining the security of a
+passphrase, if you are willing to stick with ed25519 (for now).</p>
+<p>This applies not just to NixOS/sops-nix but to SOPS with SSH-derived keys in
+general.</p>
+<p>P.S. (Pre Scriptum?): While basically being done with the text, I found the
+easier <code>SOPS_AGE_SSH_PRIVATE_KEY_FILE</code> and added <a href="/posts/age-key-from-ssh-without-losing-the-passphrase/#ignoring-ssh-to-age-and-using-sops-directly">another
+section</a> at the end.</p>
+<h2 id="two-plus-one-reasons-not-to-derive-age-keys-from-ssh-keys">Two Plus One Reasons Not to Derive Age Keys from SSH Keys</h2>
+<p>First, saving the age key from <a href="https://github.com/Mic92/ssh-to-age">ssh-to-age</a> creates a <a href="https://github.com/Mic92/ssh-to-age/commit/983891e2f93209f51091d19ac9a512b2890269da">copy without a
+passphrase</a>. You cannot directly use the age key to authenticate via SSH, but
+with a <a href="https://github.com/Mic92/ssh-to-age/issues/252">custom ssh-agent</a> it <em>can</em> be used <em>for</em> SSH authentication. I think
+this is no issue for the target NixOS host keys. The host keys are not
+passphrase-protected, and both keys should have the same owner (<code>root</code>), group
+(<code>root</code>), and mode (<code>0600</code>), thus not increasing the attack surface
+(significantly).</p>
+<p>Secondly, <a href="https://github.com/Mic92/ssh-to-age">ssh-to-age</a> does not allow for deriving PQ keys — (oh no, an em-dash)
+and that was the main point of the blog update to migrate to PQ.</p>
+<p>Both age and SSH have their own type of PQ hybrid keys. Their classical halves
+both use Curve25519, but their post-quantum algorithms differ: age uses ML-KEM
+(FIPS 203) for its <em>encryption</em>, SSH uses ML-DSA (FIPS 204) for <em>signing</em>
+(authentication). I understand that both use a module-lattice-based (the &ldquo;ML&rdquo;)
+approach, but I don&rsquo;t know if that translates in any way from one algorithm to
+the other like it does from ed25519 (signing) to X25519 (encryption), which is
+what <a href="https://words.filippo.io/using-ed25519-keys-for-encryption/">ssh-to-age is based on</a>.</p>
+<p>My current guess is that ML-DSA and ML-KEM are different enough that they cannot
+be converted into one another. I am no cryptographer, though, and I would also
+not be surprised if it is possible.</p>
+<blockquote>
+<p>Note from the sands (LLM): &ldquo;ML-KEM and ML-DSA compute modulo different primes
+(3329 vs. 8380417), and an ML-DSA public key drops the low bits of its vector
+(it only stores t1). There is nothing left to convert into an ML-KEM key.&rdquo;</p>
+</blockquote>
+<p><del>Computer</del> Sand say no.</p>
+<p>Another reason not mentioned by Michael: using the same key for both signing and
+encryption might not be best practice. For example, what if something
+weakens/cracks the signing algorithm (or implementation)? Now you have also
+compromised your encryption key. Or vice versa.</p>
+<h2 id="can-i-not-store-the-age-key">Can I Not Store the Age Key?</h2>
+<p>For now, the solution to have PQ and eat it, too, is to have two unrelated keys.
+Not as elegant, but very manageable.</p>
+<p>If you are fine with no PQ keys (for now) but want to keep the key
+passphrase-protected, there is another way.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># starting from a fresh sops directory for a demo</span>
+</span></span><span style="display:flex;"><span>cd <span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">$(</span>mktemp -d<span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># create an SSH key</span>
+</span></span><span style="display:flex;"><span>ssh-keygen -t ed25519 -N test -C <span style="color:#e6db74">&#34;test&#34;</span> -f ./id_ed25519.test
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># use derived age key as default encryption recipient</span>
+</span></span><span style="display:flex;"><span>cat <span style="color:#e6db74">&lt;&lt;EOF &gt; .sops.yaml
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">creation_rules:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  - age: $(ssh-to-age -i ./id_ed25519.test.pub)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># create an example file</span>
+</span></span><span style="display:flex;"><span>sops edit example.yaml
+</span></span></code></pre></div><p>This creates a file you can no longer read or edit because it got encrypted
+for the public age key we do not have a private age key for yet. The &ldquo;regular&rdquo;
+way would now be to generate the age key.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># create key (it will be usable without passphrase)</span>
+</span></span><span style="display:flex;"><span>echo test | ssh-to-age -private-key -stdinpass -i ./id_ed25519.test -o key.txt
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Edit file again</span>
+</span></span><span style="display:flex;"><span>SOPS_AGE_KEY_FILE<span style="color:#f92672">=</span>./key.txt sops edit example.yaml
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># SOPS_AGE_KEY_FILE because the key is not at ~/.config/sops/age/keys.txt</span>
+</span></span></code></pre></div><p>Instead of <code>SOPS_AGE_KEY_FILE</code> we use <code>SOPS_AGE_KEY_CMD</code> and write a little
+script to prompt for our passphrase. We cannot simply use <code>read</code>, as sops does
+not connect our terminal to the command&rsquo;s stdin. We could work around this
+limitation by writing the prompt to and reading the passphrase from <code>/dev/tty</code>,
+but I believe <code>pinentry</code> (<code>pinentry-gtk</code> in my case) is the better tool for the
+job here. Another way could be to use <code>systemd-ask-password</code>, but that would
+require a <code>systemd-tty-ask-password-agent --query</code> call in another terminal.</p>
+<p>We call it <code>ssh-to-age.sh</code> and make it executable (<code>chmod +x ./ssh-to-age.sh</code>).
+While the first few lines configure pinentry, the <code>sed</code> takes the data line
+(starting with <code>D</code>) and only prints the entered passphrase.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e">#!/usr/bin/env bash
+</span></span></span><span style="display:flex;"><span><span style="color:#f92672">{</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#39;OPTION ttyname=/dev/tty&#39;</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#39;SETPROMPT SSH key passphrase:&#39;</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#39;SETDESC Unlock the SSH key for SOPS&#39;</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#39;GETPIN&#39;</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#39;BYE&#39;</span>
+</span></span><span style="display:flex;"><span><span style="color:#f92672">}</span> |
+</span></span><span style="display:flex;"><span>    pinentry-gtk |
+</span></span><span style="display:flex;"><span>    sed -n <span style="color:#e6db74">&#39;s/^D //p&#39;</span> |
+</span></span><span style="display:flex;"><span>    ssh-to-age -private-key -stdinpass -i ./id_ed25519.test
+</span></span></code></pre></div><p>Putting it together, we edit the file again.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>SOPS_AGE_KEY_CMD<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;./ssh-to-age.sh&#39;</span> sops edit example.yaml
+</span></span></code></pre></div><p>This should bring up the pinentry dialog to type in the passphrase <code>test</code> and
+open the file.</p>
+<p>A downside that cannot be prevented is that you cannot use your SSH agent for
+doing this, since the agent does the signing itself and does not reveal the
+private key.</p>
+<h2 id="putting-it-into-permanent-use">Putting It into Permanent Use</h2>
+<p>If you wanted to build something like this on a permanent basis, you could
+export <code>SOPS_AGE_KEY_CMD=~/.config/sops/ssh-to-age.sh</code> (or wherever you like to
+keep custom scripts) and replace the key path with the path to your proper SSH
+key. Keep in mind that at the time of writing, this only works for ed25519 keys,
+and your script should probably handle errors better than just getting the data
+line. 😉 (For example, my LLM review flagged that the escapes from pinentry&rsquo;s
+Assuan protocol are not handled properly, e.g. passphrases with <code>%</code> would fail.)</p>
+<h2 id="ignoring-ssh-to-age-and-using-sops-directly">Ignoring ssh-to-age and Using SOPS Directly</h2>
+<p>sops 3.10.0 added &ldquo;SSH support for age&rdquo;, which basically means instead of
+<code>- age: age1…</code> you do <code>- age: ssh-ed25519 AAAA…</code> and
+<code>SOPS_AGE_SSH_PRIVATE_KEY_FILE</code>. This <em>does not</em> result in the same age keypair
+as ssh-to-age would generate! This means you need to update the recipients in
+<code>.sops.yaml</code> and run <code>sops updatekeys</code> on your files. This does, however, work
+properly with passphrase-protected keys, but it still does not use the SSH agent
+(because that is not possible).</p>
+<p>If you don&rsquo;t want to do this, you can still use a script like the owe above to
+keep compatibility, but keep in mind its limitations.</p>
+]]></content:encoded></item><item><title>Never Use QR Codes to Authenticate</title><link>https://www.relg.uk/posts/never-use-qr-codes-to-authenticate/</link><pubDate>Thu, 07 May 2026 15:45:01 +0200</pubDate><guid>https://www.relg.uk/posts/never-use-qr-codes-to-authenticate/</guid><description>&lt;p&gt;It was quite late and I was about to logoff to go to sleep, when I got a message
 from a friend on Steam. &amp;ldquo;Hey could you vote for my team in this competition, it
 is the $TEAMNAME. Just takes a minute. $URL&amp;rdquo;.&lt;/p&gt;
 &lt;p&gt;Sure no problem. I haven&amp;rsquo;t seen this in a while, but a decade or two ago (ouch)
